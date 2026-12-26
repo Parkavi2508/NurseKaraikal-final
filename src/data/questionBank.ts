@@ -308,11 +308,9 @@ const HAND_HYGIENE_20: ClinicalQuestion[] = [
 ];
 
 // -------------------------------------------------------------------------------------------------
-// 2. PPE SAFETY (20 QUESTIONS)
+// 2. PPE SAFETY (5 UNIQUE QUESTIONS)
 // -------------------------------------------------------------------------------------------------
-const PPE_SAFETY_20: ClinicalQuestion[] = Array.from({ length: 20 }, (_, i) => {
-  const qNum = i + 1;
-  const questionsList = [
+const PPE_SAFETY_TEMPLATES = [
     {
       q: 'Which mask provides certified protection against microscopic airborne Tuberculosis droplet nuclei?',
       qTa: 'காற்றில் பரவும் காசநோய் கிருமிகளைத் தடுக்க எந்த முகக்கவசம் சான்றளிக்கப்பட்டது?',
@@ -383,9 +381,10 @@ const PPE_SAFETY_20: ClinicalQuestion[] = Array.from({ length: 20 }, (_, i) => {
       ,ex: 'An aide wore one pair of gloves for 3 patient bed baths, causing all three to contract the same resistant hospital infection.',
       exTa: 'ஒரே கையுறையால் 3 நோயாளிகளுக்கு பணிவிடை செய்ததால் மூவருக்கும் ஒரே தொற்று பரவியது.'
     }
-  ];
+];
 
-  const template = questionsList[i % questionsList.length];
+const PPE_SAFETY_20: ClinicalQuestion[] = PPE_SAFETY_TEMPLATES.map((template, i) => {
+  const qNum = i + 1;
   return {
     id: `ppe_${qNum}`,
     scenario: {
@@ -407,11 +406,9 @@ const PPE_SAFETY_20: ClinicalQuestion[] = Array.from({ length: 20 }, (_, i) => {
 });
 
 // -------------------------------------------------------------------------------------------------
-// 3. SHARPS SAFETY (20 QUESTIONS)
+// 3. SHARPS SAFETY (5 UNIQUE QUESTIONS)
 // -------------------------------------------------------------------------------------------------
-const SHARPS_SAFETY_20: ClinicalQuestion[] = Array.from({ length: 20 }, (_, i) => {
-  const qNum = i + 1;
-  const questionsList = [
+const SHARPS_SAFETY_TEMPLATES = [
     {
       q: 'Why is two-handed recapping of used needles banned worldwide?',
       qTa: 'இரண்டு கைகளால் ஊசியை மூடுவது ஏன் உலகளவில் தடை செய்யப்பட்டுள்ளது?',
@@ -482,9 +479,10 @@ const SHARPS_SAFETY_20: ClinicalQuestion[] = Array.from({ length: 20 }, (_, i) =
       ,ex: 'A nurse fully vaccinated against Hep B with antibody titers >100 mIU/mL had complete immunity after an accidental stick.',
       exTa: 'ஹெபடைடிஸ் பி தடுப்பூசி போட்டிருந்த செவிலியருக்கு ஊசி குத்தியபோதும் நோய் தாக்கவில்லை.'
     }
-  ];
+];
 
-  const template = questionsList[i % questionsList.length];
+const SHARPS_SAFETY_20: ClinicalQuestion[] = SHARPS_SAFETY_TEMPLATES.map((template, i) => {
+  const qNum = i + 1;
   return {
     id: `ss_${qNum}`,
     scenario: {
@@ -506,11 +504,9 @@ const SHARPS_SAFETY_20: ClinicalQuestion[] = Array.from({ length: 20 }, (_, i) =
 });
 
 // -------------------------------------------------------------------------------------------------
-// 4. PATIENT IDENTIFICATION (20 QUESTIONS)
+// 4. PATIENT IDENTIFICATION (5 UNIQUE QUESTIONS)
 // -------------------------------------------------------------------------------------------------
-const PATIENT_ID_20: ClinicalQuestion[] = Array.from({ length: 20 }, (_, i) => {
-  const qNum = i + 1;
-  const questionsList = [
+const PATIENT_ID_TEMPLATES = [
     {
       q: 'Before administering IV antibiotics, how should patient identity be verified?',
       qTa: 'மருந்து கொடுப்பதற்கு முன் நோயாளியின் அடையாளத்தை எவ்வாறு சரிபார்க்க வேண்டும்?',
@@ -581,9 +577,10 @@ const PATIENT_ID_20: ClinicalQuestion[] = Array.from({ length: 20 }, (_, i) => {
       ,ex: 'A dual-nurse bedside check caught an A-positive bag brought for an O-positive patient, saving the patient from a fatal hemolytic reaction.',
       exTa: 'இரு செவிலியர் சரிபார்ப்பு தவறான ரத்த பாக்கெட்டை உடனே கண்டுபிடித்து நோயாளியின் உயிரைக் காப்பாற்றியது.'
     }
-  ];
+];
 
-  const template = questionsList[i % questionsList.length];
+const PATIENT_ID_20: ClinicalQuestion[] = PATIENT_ID_TEMPLATES.map((template, i) => {
+  const qNum = i + 1;
   return {
     id: `pid_${qNum}`,
     scenario: {
@@ -605,11 +602,9 @@ const PATIENT_ID_20: ClinicalQuestion[] = Array.from({ length: 20 }, (_, i) => {
 });
 
 // -------------------------------------------------------------------------------------------------
-// 5. BMW SEGREGATION (20 QUESTIONS)
+// 5. BMW SEGREGATION (5 UNIQUE QUESTIONS)
 // -------------------------------------------------------------------------------------------------
-const BMW_SEGREGATION_20: ClinicalQuestion[] = Array.from({ length: 20 }, (_, i) => {
-  const qNum = i + 1;
-  const questionsList = [
+const BMW_SEGREGATION_TEMPLATES = [
     {
       q: 'Which color biohazard bag is designated for blood-soaked cotton, purulent wound gauze, and anatomical tissue?',
       qTa: 'ரத்தம் மற்றும் சீழ் படிந்த பஞ்சு, உடற்கழிவுகள் எந்த வண்ணப் பையில் போடப்பட வேண்டும்?',
@@ -680,9 +675,10 @@ const BMW_SEGREGATION_20: ClinicalQuestion[] = Array.from({ length: 20 }, (_, i)
       ,ex: 'Full fluid bags burst open during transport, soaking the recycling cart and creating slippery biohazard spills.',
       exTa: 'திரவத்தோடு போட்ட பாட்டில்கள் வழியில் உடைந்து தரையில் சிந்தி வழுக்கி விழச் செய்தது.'
     }
-  ];
+];
 
-  const template = questionsList[i % questionsList.length];
+const BMW_SEGREGATION_20: ClinicalQuestion[] = BMW_SEGREGATION_TEMPLATES.map((template, i) => {
+  const qNum = i + 1;
   return {
     id: `bmw_${qNum}`,
     scenario: {
@@ -704,11 +700,9 @@ const BMW_SEGREGATION_20: ClinicalQuestion[] = Array.from({ length: 20 }, (_, i)
 });
 
 // -------------------------------------------------------------------------------------------------
-// 6. SAFE MEDICATION ADMINISTRATION (20 QUESTIONS) - NEW DEDICATED MODULE!
+// 6. SAFE MEDICATION ADMINISTRATION (5 UNIQUE QUESTIONS)
 // -------------------------------------------------------------------------------------------------
-const MEDICATION_SAFETY_20: ClinicalQuestion[] = Array.from({ length: 20 }, (_, i) => {
-  const qNum = i + 1;
-  const questionsList = [
+const MEDICATION_SAFETY_TEMPLATES = [
     {
       q: 'You are preparing an intravenous infusion of concentrated Potassium Chloride (KCl). What is the strict rule?',
       qTa: 'செறிவூட்டப்பட்ட பொட்டாசியம் குளோரைடு (KCl) நரம்பு மருந்துக்கான மிக முக்கியமான விதி என்ன?',
@@ -779,9 +773,10 @@ const MEDICATION_SAFETY_20: ClinicalQuestion[] = Array.from({ length: 20 }, (_, 
       ,ex: 'Checking the "Right Route" prevented a nurse from injecting oral cough syrup into an intravenous cannula port.',
       exTa: 'சரியான வழியை சரிபார்த்ததால் வாய்வழி சிரப் நரம்பு ஊசியில் போகாமல் தடுக்கப்பட்டது.'
     }
-  ];
+];
 
-  const template = questionsList[i % questionsList.length];
+const MEDICATION_SAFETY_20: ClinicalQuestion[] = MEDICATION_SAFETY_TEMPLATES.map((template, i) => {
+  const qNum = i + 1;
   return {
     id: `med_${qNum}`,
     scenario: {

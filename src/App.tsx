@@ -14,7 +14,6 @@ import { FeedbackSection } from './components/FeedbackSection';
 import { AdminPortalLayout } from './components/AdminPortalLayout';
 import { SupabaseAuthForm } from './components/SupabaseAuthForm';
 import { CertificateModal } from './components/CertificateModal';
-import { Footer } from './components/Footer';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { sound } from './utils/audio';
 import { getAccessToken, getAuthHeaders } from './utils/supabaseClient';
@@ -159,10 +158,11 @@ const AppContent: React.FC = () => {
   const sessionMarks = sessions.reduce((acc, s) => acc + s.score, 0);
   const sessionPointsEarned = sessions.reduce((acc, s) => acc + (s.points || s.score * 10), 0);
 
+  const totalCatalogQuestions = modules.reduce((acc, m) => acc + m.questions.length, 0);
   const totalAnswered = Math.max(liveTotalAnswered, sessionAnswered);
   const totalMarks = Math.max(liveCorrectMarks, sessionMarks);
   const totalPoints = Math.max(livePoints, sessionPointsEarned);
-  const progressPercent = Math.min(100, Math.round((totalAnswered / 120) * 100));
+  const progressPercent = totalCatalogQuestions > 0 ? Math.min(100, Math.round((totalAnswered / totalCatalogQuestions) * 100)) : 0;
 
   const handleAnswerQuestion = (isCorrect: boolean, pointsEarned: number) => {
     setLiveTotalAnswered(prev => prev + 1);
@@ -261,6 +261,8 @@ const AppContent: React.FC = () => {
         <div className="space-y-12 sm:space-y-16">
           <HeroSection
             lang={lang}
+            moduleCount={modules.length}
+            totalQuestions={totalCatalogQuestions}
             onExploreModules={() => navigate('/modules')}
             onLaunchSimulators={() => navigate('/tools')}
             onOpenPEP={() => navigate('/pep')}
@@ -533,15 +535,7 @@ const AppContent: React.FC = () => {
         progressPercent={progressPercent}
       />
 
-      <main className="flex-1">{renderMainContent()}</main>
-
-      {!isAdminRoute && (
-        <Footer
-          lang={lang}
-          onOpenDashboard={() => navigate(isAuthenticated ? '/student/dashboard' : '/login')}
-          onOpenFeedback={() => navigate('/feedback')}
-        />
-      )}
+      <main className="flex-1 pb-12">{renderMainContent()}</main>
 
       <CertificateModal
         session={certificateSession}

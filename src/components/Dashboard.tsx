@@ -159,11 +159,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const sessionCorrect = sessions.reduce((acc, s) => acc + s.score, 0);
   const sessionPoints = sessions.reduce((acc, s) => acc + (s.points || s.score * 10), 0);
 
+  const totalCatalogQuestions = modules.reduce((acc, m) => acc + m.questions.length, 0);
   const totalQuestions = Math.max(sessionQuestions, liveTotalAnswered);
   const totalCorrect = Math.max(sessionCorrect, liveCorrectMarks);
   const totalPoints = Math.max(sessionPoints, livePoints);
   const overallAccuracy = totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
-  const progressPercent = Math.min(100, Math.round((totalQuestions / 120) * 100));
+  const progressPercent = totalCatalogQuestions > 0 ? Math.min(100, Math.round((totalQuestions / totalCatalogQuestions) * 100)) : 0;
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
@@ -211,7 +212,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               {lang === 'en' ? 'Live Progress by Questions Answered' : 'வினாக்கள் பதில் முன்னேற்றம்'}
             </span>
             <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-mono font-bold text-xs">
-              {totalQuestions} / 120 {lang === 'en' ? 'questions' : 'வினாக்கள்'}
+              {totalQuestions} / {totalCatalogQuestions} {lang === 'en' ? 'questions' : 'வினாக்கள்'}
             </span>
           </div>
           <div className="flex items-center gap-3">
@@ -237,7 +238,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               ? (lang === 'en' ? 'Ready to begin – start any module to earn marks' : 'பயிற்சியைத் தொடங்கி மதிப்பெண்களைப் பெறுங்கள்')
               : `${lang === 'en' ? 'Accuracy:' : 'துல்லியம்:'} ${overallAccuracy}%`}
           </span>
-          <span>{lang === 'en' ? 'Goal: 120 Questions (100%)' : 'இலக்கு: 120 வினாக்கள்'}</span>
+          <span>{lang === 'en' ? `Goal: ${totalCatalogQuestions} Questions (100%)` : `இலக்கு: ${totalCatalogQuestions} வினாக்கள்`}</span>
         </div>
       </div>
       )}
@@ -260,7 +261,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </span>
           <span className="text-2xl sm:text-3xl font-extrabold font-mono text-sky-900">
             {totalCorrect}
-            <span className="text-slate-400 text-sm font-normal"> / {totalQuestions > 0 ? totalQuestions : 120}</span>
+            <span className="text-slate-400 text-sm font-normal"> / {totalQuestions > 0 ? totalQuestions : totalCatalogQuestions}</span>
           </span>
         </div>
 

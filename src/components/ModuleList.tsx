@@ -170,9 +170,13 @@ export const ModuleList: React.FC<ModuleListProps> = ({
                 </p>
 
                 <div className="flex items-center gap-2 text-[11px] text-slate-400 mt-2">
-                  <span>{mod.questions.length} questions</span>
+                  <span>{mod.questions.length} {lang === 'en' ? 'questions' : 'வினாக்கள்'}</span>
                   <span>·</span>
-                  <span>Pass mark 80%</span>
+                  <span>
+                    {lang === 'en'
+                      ? `Pass mark 80% (${Math.ceil(mod.questions.length * 0.8)}/${mod.questions.length})`
+                      : `தேர்ச்சி 80% (${Math.ceil(mod.questions.length * 0.8)}/${mod.questions.length})`}
+                  </span>
                 </div>
               </div>
 

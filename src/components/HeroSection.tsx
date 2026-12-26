@@ -6,6 +6,8 @@ const heroImg = '/images/hero_clinical_lab_simulation_1796357382971.jpg';
 
 interface HeroSectionProps {
   lang: Language;
+  moduleCount: number;
+  totalQuestions: number;
   onExploreModules: () => void;
   onLaunchSimulators: () => void;
   onOpenPEP: () => void;
@@ -13,6 +15,8 @@ interface HeroSectionProps {
 
 export const HeroSection: React.FC<HeroSectionProps> = ({
   lang,
+  moduleCount,
+  totalQuestions,
   onExploreModules,
   onLaunchSimulators,
   onOpenPEP,
@@ -47,8 +51,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
         <p className="text-sm sm:text-base text-slate-300 max-w-xl mx-auto leading-relaxed">
           {lang === 'en'
-            ? '6 modules with 20 real-time clinical scenarios each (120 total), interactive marks calculation, and clear wrong-answer explanations with real-world examples.'
-            : '6 பிரிவுகளில் தலா 20 மருத்துவ சூழ்நிலைப் பயிற்சிகள் (மொத்தம் 120 வினாக்கள்), ஊடாடும் மதிப்பெண்கள் மற்றும் உண்மை உதாரணங்கள்.'}
+            ? `${moduleCount} modules with ${totalQuestions} unique clinical scenarios, interactive marks calculation, and clear wrong-answer explanations with real-world examples.`
+            : `${moduleCount} பிரிவுகளில் ${totalQuestions} தனித்துவமான மருத்துவ சூழ்நிலைப் பயிற்சிகள், ஊடாடும் மதிப்பெண்கள் மற்றும் உண்மை உதாரணங்கள்.`}
         </p>
 
         {/* Clean Action Buttons */}

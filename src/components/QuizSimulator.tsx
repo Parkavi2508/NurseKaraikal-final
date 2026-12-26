@@ -294,7 +294,7 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
             <span>{lang === 'en' ? 'Back' : 'பின்செல்'}</span>
           </button>
           <span className="text-xs font-mono font-bold text-sky-900 bg-sky-50 px-2.5 py-1 rounded-full border border-sky-200">
-            {total} Scenarios · 8 Min
+            {total} {lang === 'en' ? 'Scenarios' : 'வினாக்கள்'} · {module.estimatedMinutes} Min · {Math.ceil(total * 0.8)}/{total} {lang === 'en' ? 'to pass' : 'தேர்ச்சி'}
           </span>
         </div>
 

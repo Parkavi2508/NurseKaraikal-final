@@ -35,10 +35,10 @@ export const CLINICAL_MODULES: SafetyModule[] = [
       ta: 'CDC வரிசை, N95 முகக்கவசம் & சுய பாதுகாப்பு'
     },
     description: {
-      en: '20 practical scenarios on wearing and removing PPE safely without self-contaminating.',
-      ta: 'சுய தொற்று ஏற்படாமல் PPE உடைகளை சரியாக அணிந்து கழற்றுவதற்கான 20 பயிற்சிகள்.'
+      en: '5 practical scenarios on wearing and removing PPE safely without self-contaminating.',
+      ta: 'சுய தொற்று ஏற்படாமல் PPE உடைகளை சரியாக அணிந்து கழற்றுவதற்கான 5 பயிற்சிகள்.'
     },
-    estimatedMinutes: 8,
+    estimatedMinutes: 3,
     questions: generateQuestionsForModule('ppe_safety')
   },
   {
@@ -54,10 +54,10 @@ export const CLINICAL_MODULES: SafetyModule[] = [
       ta: 'ஊசியை மூடாதிருத்தல் & 2 மணி நேர அவசர முறை'
     },
     description: {
-      en: '20 vital scenarios on puncture prevention, safe disposal, and rapid emergency exposure response.',
-      ta: 'ஊசி குத்துக் காயங்களைத் தடுத்தல் மற்றும் அவசர முதலுதவிக்கான 20 பயிற்சிகள்.'
+      en: '5 vital scenarios on puncture prevention, safe disposal, and rapid emergency exposure response.',
+      ta: 'ஊசி குத்துக் காயங்களைத் தடுத்தல் மற்றும் அவசர முதலுதவிக்கான 5 பயிற்சிகள்.'
     },
-    estimatedMinutes: 8,
+    estimatedMinutes: 3,
     questions: generateQuestionsForModule('sharps_safety')
   },
   {
@@ -73,10 +73,10 @@ export const CLINICAL_MODULES: SafetyModule[] = [
       ta: 'இரு அடையாளங்கள் & படுக்கை எண்ணை நம்பாதிருத்தல்'
     },
     description: {
-      en: '20 real-world scenarios on zero-harm patient matching and wristband discrepancy handling.',
-      ta: 'தவறான நோயாளிக்கு மருந்து செல்வதைத் தடுக்கும் 20 சூழ்நிலைப் பயிற்சிகள்.'
+      en: '5 real-world scenarios on zero-harm patient matching and wristband discrepancy handling.',
+      ta: 'தவறான நோயாளிக்கு மருந்து செல்வதைத் தடுக்கும் 5 சூழ்நிலைப் பயிற்சிகள்.'
     },
-    estimatedMinutes: 8,
+    estimatedMinutes: 3,
     questions: generateQuestionsForModule('patient_id')
   },
   {
@@ -92,10 +92,10 @@ export const CLINICAL_MODULES: SafetyModule[] = [
       ta: 'மஞ்சள், சிவப்பு, வெள்ளை, நீல நிறத் தொட்டிகள்'
     },
     description: {
-      en: '20 decision cases on separating infectious, plastic, sharp, and glass hospital waste.',
-      ta: 'இந்திய கழிவு மேலாண்மை விதிகளின்படி 4 வண்ணத் தொட்டிகளில் பிரிக்கும் 20 பயிற்சிகள்.'
+      en: '5 decision cases on separating infectious, plastic, sharp, and glass hospital waste.',
+      ta: 'இந்திய கழிவு மேலாண்மை விதிகளின்படி 4 வண்ணத் தொட்டிகளில் பிரிக்கும் 5 பயிற்சிகள்.'
     },
-    estimatedMinutes: 8,
+    estimatedMinutes: 3,
     questions: generateQuestionsForModule('bmw_segregation')
   },
   {
@@ -111,10 +111,10 @@ export const CLINICAL_MODULES: SafetyModule[] = [
       ta: 'அதிமுக்கிய மருந்துகள், கணக்கீடு & இரு செவிலியர் சரிபார்ப்பு'
     },
     description: {
-      en: '20 life-saving scenarios on insulin, heparin, IV potassium, pediatric math, and verbal read-back.',
-      ta: 'இன்சுலின், ஹெபாரின், பொட்டாசியம் மற்றும் மருந்துப் பிழைகளைத் தவிர்க்கும் 20 மருத்துவப் பயிற்சிகள்.'
+      en: '5 life-saving scenarios on insulin, heparin, IV potassium, high-alert double-checks, and verbal read-back.',
+      ta: 'இன்சுலின், ஹெபாரின், பொட்டாசியம் மற்றும் மருந்துப் பிழைகளைத் தவிர்க்கும் 5 மருத்துவப் பயிற்சிகள்.'
     },
-    estimatedMinutes: 8,
+    estimatedMinutes: 3,
     questions: generateQuestionsForModule('medication_safety')
   }
 ];
@@ -320,18 +320,21 @@ export const PEP_ALGORITHM: PEPStep[] = [
   },
   {
     step: 3,
-    title: { en: 'Start PEP Medication within 2 Hours', ta: '2 மணி நேரத்திற்குள் PEP மருந்து' },
+    title: {
+      en: 'Start PEP Immediately (Ideally <2h, Max 72h) for 28 Days',
+      ta: 'PEP மருந்தை உடனே தொடங்கவும் (2 மணி நேரத்திற்குள், அதிகபட்சம் 72 மணி)'
+    },
     instruction: {
-      en: 'Go to casualty or clinic. Take the 1st dose of HIV Post-Exposure Prophylaxis (PEP) immediately (golden window is <2 hours).',
-      ta: 'அவசர சிகிச்சைப் பிரிவை அணுகி 2 மணி நேரத்திற்குள் முதல் HIV தடுப்பு மாத்திரையை (PEP) உட்கொள்ளவும்.'
+      en: 'Go to casualty or clinic right away. Start the 1st dose of HIV Post-Exposure Prophylaxis (PEP) immediately—ideally within 2 hours and no later than 72 hours after exposure—and continue the prescribed course for 28 days.',
+      ta: 'உடனடியாக அவசர சிகிச்சைப் பிரிவை அணுகி HIV தடுப்பு மருந்தின் (PEP) முதல் டோஸை உடனே தொடங்கவும்—சிறந்தது 2 மணி நேரத்திற்குள், அதிகபட்சம் 72 மணி நேரத்திற்கு மிகாமல். பரிந்துரைக்கப்பட்ட மருந்துப் படிப்பை 28 நாட்கள் முழுமையாகத் தொடரவும்.'
     },
     realLifeExample: {
-      en: 'Real-Life Ward Story: PEP antiretroviral drugs stop the HIV virus from integrating into human DNA. When started within 2 hours, protection is virtually 100% effective.',
-      ta: '2 மணி நேரத்திற்குள் PEP மாத்திரை உட்கொண்டால் HIV கிருமி உடலில் கலப்பதைத் தடுத்து 100% பாதுகாப்பைத் தரும்.'
+      en: 'Note (Pending Faculty Review): PEP antiretroviral drugs reduce HIV transmission risk when started immediately (ideally within 2 hours, no later than 72 hours) and completed for 28 days.',
+      ta: 'குறிப்பு (ஆசிரியர் குழு சரிபார்ப்பிற்கு): PEP மருந்தை உடனடியாக (சிறந்தது 2 மணி நேரத்திற்குள், அதிகபட்சம் 72 மணி நேரத்திற்குள்) தொடங்கி 28 நாட்கள் முழுமையாகத் தொடர்ந்தால் HIV பரவும் அபாயம் குறையும்.'
     },
     warningNote: {
-      en: 'Efficacy drops after 72 hours.',
-      ta: '72 மணி நேரத்திற்குப் பின் இதன் பலன் குறையும்.'
+      en: 'Start no later than 72 hours and complete the full 28-day course.',
+      ta: '72 மணி நேரத்திற்குப் பிறகு தொடங்க வேண்டாம்; 28 நாட்கள் முழுப் படிப்பையும் முடிக்கவும்.'
     }
   },
   {
@@ -352,14 +355,17 @@ export const PEP_ALGORITHM: PEPStep[] = [
   },
   {
     step: 5,
-    title: { en: 'Incident Log & 6-Week Follow-Up', ta: 'பதிவு செய்து பரிசோதனை செய்தல்' },
+    title: {
+      en: 'Incident Log & Follow-Up Testing (6 Weeks, 3 & 6 Months)',
+      ta: 'பதிவு மற்றும் தொடர் பரிசோதனை (6 வாரம், 3 & 6 மாதம்)'
+    },
     instruction: {
       en: 'Log the incident in the hospital register and schedule confidential antibody follow-ups at 6 weeks, 3 months, and 6 months.',
-      ta: 'விபத்துப் பதிவேட்டில் பதிவு செய்து 6 வாரங்கள் மற்றும் 3 மாதங்களில் ரத்தப் பரிசோதனை செய்யவும்.'
+      ta: 'விபத்துப் பதிவேட்டில் பதிவு செய்து 6 வாரங்கள், 3 மாதங்கள் மற்றும் 6 மாதங்களில் ரகசிய ரத்தப் பரிசோதனை செய்யவும்.'
     },
     realLifeExample: {
-      en: 'Real-Life Ward Story: Systematic follow-up ensures complete peace of mind and confirms you remain 100% infection-free.',
-      ta: 'தொடர் பரிசோதனை நீங்கள் கிருமித் தொற்றின்றி ஆரோக்கியமாக இருப்பதை 100% உறுதி செய்யும்.'
+      en: 'Note (Pending Faculty Review): Scheduled follow-up at 6 weeks, 3 months, and 6 months confirms recovery status and provides ongoing support.',
+      ta: 'குறிப்பு (ஆசிரியர் குழு சரிபார்ப்பிற்கு): 6 வாரங்கள், 3 மாதங்கள் மற்றும் 6 மாதங்களில் செய்யும் தொடர் பரிசோதனை உங்கள் ஆரோக்கிய நிலையை உறுதிப்படுத்த உதவும்.'
     },
     warningNote: {
       en: 'All records remain strictly confidential.',
