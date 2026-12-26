@@ -22,9 +22,6 @@ interface DashboardProps {
   lang: Language;
   onViewCertificate: (session: SessionResult) => void;
   onRefreshSessions: () => void;
-  liveTotalAnswered?: number;
-  liveCorrectMarks?: number;
-  livePoints?: number;
   onStartModule?: (mod: SafetyModule) => void;
   viewMode?: 'overview' | 'history' | 'certificates';
 }
@@ -35,9 +32,6 @@ export const Dashboard: React.FC<DashboardProps> = ({
   lang,
   onViewCertificate,
   onRefreshSessions,
-  liveTotalAnswered = 0,
-  liveCorrectMarks = 0,
-  livePoints = 0,
   onStartModule,
   viewMode = 'overview',
 }) => {
@@ -154,17 +148,30 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
   };
 
-  const totalSessions = sessions.length;
-  const sessionQuestions = sessions.reduce((acc, s) => acc + s.totalQuestions, 0);
-  const sessionCorrect = sessions.reduce((acc, s) => acc + s.score, 0);
-  const sessionPoints = sessions.reduce((acc, s) => acc + (s.points || s.score * 10), 0);
-
+  const catalogModuleMap = new Map(modules.map(m => [m.id, m.questions.length]));
   const totalCatalogQuestions = modules.reduce((acc, m) => acc + m.questions.length, 0);
-  const totalQuestions = Math.max(sessionQuestions, liveTotalAnswered);
-  const totalCorrect = Math.max(sessionCorrect, liveCorrectMarks);
-  const totalPoints = Math.max(sessionPoints, livePoints);
-  const overallAccuracy = totalQuestions > 0 ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
-  const progressPercent = totalCatalogQuestions > 0 ? Math.min(100, Math.round((totalQuestions / totalCatalogQuestions) * 100)) : 0;
+
+  // Unique modules completed and unique question coverage (strictly <= 45)
+  const completedModuleIds = new Set(
+    sessions.map(s => s.moduleId).filter(id => catalogModuleMap.has(id))
+  );
+  const completedModulesCount = completedModuleIds.size;
+  const uniqueCoveredQuestions = Math.min(
+    totalCatalogQuestions,
+    Array.from(completedModuleIds).reduce((acc, id) => acc + (catalogModuleMap.get(id) || 0), 0)
+  );
+  const coveragePercent =
+    totalCatalogQuestions > 0
+      ? Math.min(100, Math.round((uniqueCoveredQuestions / totalCatalogQuestions) * 100))
+      : 0;
+
+  // Persisted attempts, marks scored, accuracy, and points
+  const totalAttempts = sessions.length;
+  const totalAttemptedQuestions = sessions.reduce((acc, s) => acc + s.totalQuestions, 0);
+  const totalMarksScored = sessions.reduce((acc, s) => acc + s.score, 0);
+  const totalPoints = sessions.reduce((acc, s) => acc + (s.points || s.score * 10), 0);
+  const overallAccuracy =
+    totalAttemptedQuestions > 0 ? Math.round((totalMarksScored / totalAttemptedQuestions) * 100) : 0;
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
@@ -203,40 +210,40 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
-      {/* Real-time Dynamic Progress Bar */}
+      {/* Persisted Curriculum Coverage Progress Bar */}
       {viewMode === 'overview' && (
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-800">
-              {lang === 'en' ? 'Live Progress by Questions Answered' : 'வினாக்கள் பதில் முன்னேற்றம்'}
+              {lang === 'en' ? 'Persisted Curriculum Coverage' : 'சேமிக்கப்பட்ட பாடத்திட்ட முன்னேற்றம்'}
             </span>
             <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 font-mono font-bold text-xs">
-              {totalQuestions} / {totalCatalogQuestions} {lang === 'en' ? 'questions' : 'வினாக்கள்'}
+              {uniqueCoveredQuestions} / {totalCatalogQuestions} {lang === 'en' ? 'unique questions' : 'தனிப்பட்ட வினாக்கள்'}
             </span>
           </div>
           <div className="flex items-center gap-3">
             <span className="text-xs text-slate-500">
               {lang === 'en' ? 'Marks:' : 'மதிப்பெண்:'}{' '}
-              <strong className="text-sky-950 font-mono text-sm">{totalCorrect}</strong> / {totalQuestions || 0}
+              <strong className="text-sky-950 font-mono text-sm">{totalMarksScored}</strong> / {totalAttemptedQuestions}
             </span>
-            <span className="font-mono font-extrabold text-sky-900 text-base">{progressPercent}%</span>
+            <span className="font-mono font-extrabold text-sky-900 text-base">{coveragePercent}%</span>
           </div>
         </div>
 
         <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden border border-slate-200/60">
           <div
             className="h-full bg-gradient-to-r from-sky-600 via-sky-500 to-indigo-600 rounded-full transition-all duration-500"
-            style={{ width: `${progressPercent}%` }}
+            style={{ width: `${coveragePercent}%` }}
           />
         </div>
 
         <div className="flex items-center justify-between text-[11px] text-slate-400">
           <span>{lang === 'en' ? 'Initial Point: 0%' : 'தொடக்க நிலை: 0%'}</span>
           <span>
-            {totalQuestions === 0
+            {totalAttempts === 0
               ? (lang === 'en' ? 'Ready to begin – start any module to earn marks' : 'பயிற்சியைத் தொடங்கி மதிப்பெண்களைப் பெறுங்கள்')
-              : `${lang === 'en' ? 'Accuracy:' : 'துல்லியம்:'} ${overallAccuracy}%`}
+              : `${completedModulesCount}/${modules.length} ${lang === 'en' ? 'modules' : 'பிரிவுகள்'} · ${lang === 'en' ? 'Accuracy:' : 'துல்லியம்:'} ${overallAccuracy}%`}
           </span>
           <span>{lang === 'en' ? `Goal: ${totalCatalogQuestions} Questions (100%)` : `இலக்கு: ${totalCatalogQuestions} வினாக்கள்`}</span>
         </div>
@@ -248,20 +255,31 @@ export const Dashboard: React.FC<DashboardProps> = ({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
           <span className="text-xs text-slate-500 block mb-1">
-            {lang === 'en' ? 'Modules Completed' : 'முடித்த பயிற்சிகள்'}
+            {lang === 'en' ? 'Completed Modules' : 'முடித்த பிரிவுகள்'}
           </span>
           <span className="text-2xl sm:text-3xl font-extrabold font-mono text-slate-900">
-            {totalSessions}
+            {completedModulesCount}
+            <span className="text-slate-400 text-sm font-normal"> / {modules.length}</span>
+          </span>
+          <span className="text-[11px] text-slate-400 block mt-0.5">
+            {totalAttempts}{' '}
+            {totalAttempts === 1
+              ? lang === 'en'
+                ? 'saved attempt'
+                : 'சேமித்த முயற்சி'
+              : lang === 'en'
+              ? 'saved attempts'
+              : 'சேமித்த முயற்சிகள்'}
           </span>
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
           <span className="text-xs text-slate-500 block mb-1">
-            {lang === 'en' ? 'Total Marks Scored' : 'பெற்ற மதிப்பெண்'}
+            {lang === 'en' ? 'Marks Scored' : 'பெற்ற மதிப்பெண்'}
           </span>
           <span className="text-2xl sm:text-3xl font-extrabold font-mono text-sky-900">
-            {totalCorrect}
-            <span className="text-slate-400 text-sm font-normal"> / {totalQuestions > 0 ? totalQuestions : totalCatalogQuestions}</span>
+            {totalMarksScored}
+            <span className="text-slate-400 text-sm font-normal"> / {totalAttemptedQuestions > 0 ? totalAttemptedQuestions : totalCatalogQuestions}</span>
           </span>
         </div>
 
@@ -427,15 +445,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
               {lang === 'en' ? 'Module Mastery Breakdown' : 'பிரிவுவாரியான தேர்ச்சி'}
             </h3>
           </div>
-          <span className="text-xs text-slate-500 font-medium">6 Modules (20 Questions each)</span>
+          <span className="text-xs text-slate-500 font-medium">
+            {modules.length} {lang === 'en' ? 'Modules' : 'பிரிவுகள்'} · {totalCatalogQuestions} {lang === 'en' ? 'Questions' : 'வினாக்கள்'}
+          </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {modules.map(mod => {
-            const modSessions = sessions.filter(s => s.moduleId === mod.id);
-            const modQuestions = modSessions.reduce((acc, s) => acc + s.totalQuestions, 0);
-            const modCorrect = modSessions.reduce((acc, s) => acc + s.score, 0);
-            const pct = modQuestions > 0 ? Math.round((modCorrect / modQuestions) * 100) : null;
+            const modSessions = sessions
+              .filter(s => s.moduleId === mod.id)
+              .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+            const latestAttempt = modSessions[0] || null;
+            const attemptCount = modSessions.length;
+            const pct = latestAttempt ? latestAttempt.percentage : null;
 
             return (
               <div key={mod.id} className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-2">
@@ -445,7 +467,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     <span className="text-slate-500 text-[11px]">{mod.subtitle[lang]}</span>
                   </div>
                   <span className="font-mono font-bold text-sky-950 shrink-0 text-sm">
-                    {pct !== null ? `${pct}%` : (lang === 'en' ? '0%' : '0%')}
+                    {pct !== null ? `${pct}%` : '0%'}
                   </span>
                 </div>
 
@@ -460,8 +482,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
                 <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
                   <span>
-                    {modQuestions > 0
-                      ? `${modCorrect}/${modQuestions} ${lang === 'en' ? 'marks' : 'மதிப்பெண்'}`
+                    {latestAttempt
+                      ? `${latestAttempt.score}/${latestAttempt.totalQuestions} ${lang === 'en' ? 'marks (latest)' : 'மதிப்பெண் (சமீபத்திய)'} · ${attemptCount} ${
+                          attemptCount === 1
+                            ? lang === 'en'
+                              ? 'attempt'
+                              : 'முயற்சி'
+                            : lang === 'en'
+                            ? 'attempts'
+                            : 'முயற்சிகள்'
+                        }`
                       : `${mod.questions.length} ${lang === 'en' ? 'questions available' : 'வினாக்கள் உள்ளன'}`}
                   </span>
                   {onStartModule && (

@@ -741,14 +741,18 @@ app.post('/api/sessions', strictAdminRateLimiter, requireAuth, async (req: Authe
   const parsedAge = body.age !== undefined && body.age !== '' ? parseInt(String(body.age), 10) : undefined;
   const validAge = parsedAge && parsedAge >= 16 && parsedAge <= 99 ? parsedAge : undefined;
 
+  const rawStudentName = typeof body.studentName === 'string' ? body.studentName.trim().slice(0, 100) : '';
+  const resolvedStudentName =
+    rawStudentName && rawStudentName.toLowerCase() !== 'learner'
+      ? rawStudentName
+      : (req.user!.email || 'Learner');
+
   const newSession: SessionResult = {
     id: `sess-${Date.now()}-${randomBytes(4).toString('hex')}`,
     userId: req.user!.id,
     moduleId: body.moduleId,
     moduleTitle: mod.title.en,
-    studentName: (typeof body.studentName === 'string' && body.studentName.trim())
-      ? body.studentName.trim().slice(0, 100)
-      : (req.user!.email || 'Learner'),
+    studentName: resolvedStudentName,
     age: validAge,
     score: serverScore,
     totalQuestions,
@@ -774,7 +778,23 @@ app.post('/api/sessions', strictAdminRateLimiter, requireAuth, async (req: Authe
 
     if (error) {
       if (error.code === '23505') {
-        res.status(409).json({ success: false, error: 'Duplicate submission detected for this attempt.' });
+        const { data: existingRow, error: lookupError } = await supabaseAdmin
+          .from('clinical_sessions')
+          .select('session_data')
+          .eq('user_id', req.user!.id)
+          .eq('submission_nonce', submissionNonce)
+          .maybeSingle();
+
+        if (lookupError) {
+          console.error('[NurseSafe] POST /api/sessions 409 lookup failed:', lookupError.message);
+        }
+
+        res.status(409).json({
+          success: false,
+          duplicate: true,
+          error: 'Duplicate submission detected for this attempt.',
+          data: (existingRow?.session_data as SessionResult | undefined) ?? null
+        });
         return;
       }
       console.error('[NurseSafe] POST /api/sessions insert failed:', error.message);

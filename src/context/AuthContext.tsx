@@ -6,17 +6,113 @@ interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
   isAdmin: boolean;
+  isPasswordRecovery: boolean;
+  recoveryLinkError: boolean;
   loading: boolean;
   refreshAuth: (overrideToken?: string) => Promise<AuthUser | null>;
+  clearPasswordRecovery: () => void;
+  clearRecoveryLinkError: () => void;
   signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function clearLearnerStorage(): void {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem('nursesafe_user_name');
+      window.localStorage.removeItem('nursesafe_user_age');
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export function hasRecoveryErrorParamsInUrl(
+  pathname: string = typeof window !== 'undefined' ? window.location.pathname : '/',
+  search: string = typeof window !== 'undefined' ? window.location.search : '',
+  hash: string = typeof window !== 'undefined' ? window.location.hash : ''
+): boolean {
+  try {
+    const normPath = (pathname || '/').replace(/\/+$/, '') || '/';
+    const searchParams = new URLSearchParams(search);
+    const rawHash = hash.startsWith('#') ? hash.slice(1) : hash;
+    const hashParams = new URLSearchParams(rawHash);
+
+    const hasErrorParam =
+      searchParams.has('error') ||
+      searchParams.has('error_code') ||
+      hashParams.has('error') ||
+      hashParams.has('error_code');
+
+    if (!hasErrorParam) return false;
+
+    const isRecoveryContext =
+      normPath === '/reset-password' ||
+      searchParams.get('type') === 'recovery' ||
+      hashParams.get('type') === 'recovery';
+
+    if (!isRecoveryContext) return false;
+
+    const errorVal = (searchParams.get('error') || hashParams.get('error') || '').toLowerCase();
+    const errorCode = (searchParams.get('error_code') || hashParams.get('error_code') || '').toLowerCase();
+
+    return (
+      errorCode === 'otp_expired' ||
+      errorVal === 'access_denied' ||
+      Boolean(errorCode) ||
+      Boolean(errorVal)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function hasRecoveryParamsInUrl(
+  pathname: string = typeof window !== 'undefined' ? window.location.pathname : '/',
+  search: string = typeof window !== 'undefined' ? window.location.search : '',
+  hash: string = typeof window !== 'undefined' ? window.location.hash : ''
+): boolean {
+  try {
+    if (hasRecoveryErrorParamsInUrl(pathname, search, hash)) {
+      return false;
+    }
+
+    const searchParams = new URLSearchParams(search);
+    const rawHash = hash.startsWith('#') ? hash.slice(1) : hash;
+    const hashParams = new URLSearchParams(rawHash);
+
+    if (searchParams.get('type') === 'recovery' || hashParams.get('type') === 'recovery') {
+      return true;
+    }
+
+    const normPath = (pathname || '/').replace(/\/+$/, '') || '/';
+    if (normPath === '/reset-password' && (searchParams.has('code') || searchParams.has('token_hash') || hashParams.has('access_token'))) {
+      return true;
+    }
+
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(() => hasRecoveryParamsInUrl());
+  const [recoveryLinkError, setRecoveryLinkError] = useState<boolean>(() => hasRecoveryErrorParamsInUrl());
   const [loading, setLoading] = useState<boolean>(true);
   const reqIdRef = useRef<number>(0);
+  const recoveryEventConfirmedRef = useRef<boolean>(false);
+
+  const clearPasswordRecovery = useCallback(() => {
+    recoveryEventConfirmedRef.current = false;
+    setIsPasswordRecovery(false);
+  }, []);
+
+  const clearRecoveryLinkError = useCallback(() => {
+    setRecoveryLinkError(false);
+  }, []);
 
   const refreshAuth = useCallback(async (overrideToken?: string): Promise<AuthUser | null> => {
     const reqId = ++reqIdRef.current;
@@ -25,6 +121,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!token) {
         if (reqId === reqIdRef.current) {
           setUser(null);
+          if (!overrideToken && !recoveryEventConfirmedRef.current) {
+            setIsPasswordRecovery(false);
+          }
           setLoading(false);
         }
         return null;
@@ -78,6 +177,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = useCallback(async () => {
     reqIdRef.current += 1;
+    recoveryEventConfirmedRef.current = false;
+    clearLearnerStorage();
+    setIsPasswordRecovery(false);
+    setRecoveryLinkError(false);
     try {
       if (supabaseClient) {
         await supabaseClient.auth.signOut();
@@ -95,12 +198,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const subscription = supabaseClient?.auth.onAuthStateChange((event, session) => {
       if (!active) return;
-      if (event === 'SIGNED_OUT' || !session?.access_token) {
+
+      if (event === 'PASSWORD_RECOVERY') {
+        recoveryEventConfirmedRef.current = true;
+        setRecoveryLinkError(false);
+        setIsPasswordRecovery(true);
+        if (session?.access_token) {
+          refreshAuth(session.access_token);
+        } else {
+          setLoading(false);
+        }
+        return;
+      }
+
+      if (event === 'SIGNED_OUT') {
         reqIdRef.current += 1;
+        recoveryEventConfirmedRef.current = false;
+        clearLearnerStorage();
+        setIsPasswordRecovery(false);
+        setRecoveryLinkError(false);
         setUser(null);
         setLoading(false);
         return;
       }
+
+      if (!session?.access_token) {
+        reqIdRef.current += 1;
+        setUser(null);
+        if (!recoveryEventConfirmedRef.current) {
+          setIsPasswordRecovery(false);
+        }
+        setLoading(false);
+        return;
+      }
+
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
         refreshAuth(session.access_token);
       }
@@ -116,8 +247,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     user,
     isAuthenticated: user !== null,
     isAdmin: user?.isAdmin === true,
+    isPasswordRecovery,
+    recoveryLinkError,
     loading,
     refreshAuth,
+    clearPasswordRecovery,
+    clearRecoveryLinkError,
     signOut,
   };
 

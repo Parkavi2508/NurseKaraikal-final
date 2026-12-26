@@ -40,16 +40,24 @@ function getSafeQuizNextPath(search: string): string | null {
 }
 
 const AppContent: React.FC = () => {
-  const { user, isAuthenticated, isAdmin, loading: authLoading, refreshAuth, signOut } = useAuth();
+  const {
+    user,
+    isAuthenticated,
+    isAdmin,
+    isPasswordRecovery,
+    recoveryLinkError,
+    loading: authLoading,
+    refreshAuth,
+    clearPasswordRecovery,
+    clearRecoveryLinkError,
+    signOut,
+  } = useAuth();
   const modules: SafetyModule[] = CLINICAL_MODULES;
 
   const [currentPath, setCurrentPath] = useState<string>(() => normalizePath(window.location.pathname));
   const [currentSearch, setCurrentSearch] = useState<string>(() => window.location.search);
 
   const [sessions, setSessions] = useState<SessionResult[]>([]);
-  const [liveTotalAnswered, setLiveTotalAnswered] = useState(0);
-  const [liveCorrectMarks, setLiveCorrectMarks] = useState(0);
-  const [livePoints, setLivePoints] = useState(0);
 
   const [certificateSession, setCertificateSession] = useState<SessionResult | null>(null);
   const [lang, setLang] = useState<Language>('en');
@@ -109,6 +117,7 @@ const AppContent: React.FC = () => {
       fetchSessions();
     } else {
       setSessions([]);
+      setCertificateSession(null);
     }
   }, [isAuthenticated, user?.id, fetchSessions]);
 
@@ -120,6 +129,7 @@ const AppContent: React.FC = () => {
     currentPath === '/student/certificates' ||
     currentPath === '/student/profile' ||
     currentPath.startsWith('/student/quiz/');
+  const isResetPasswordRoute = currentPath === '/reset-password';
   const isFeedbackRoute = currentPath === '/feedback' || currentPath === '/student/feedback';
   const practiceMatch = currentPath.match(/^\/practice\/([a-z0-9_-]+)$/i);
   const studentQuizMatch = currentPath.match(/^\/student\/quiz\/([a-z0-9_-]+)$/i);
@@ -127,6 +137,15 @@ const AppContent: React.FC = () => {
   // Enforce strict redirects after auth finishes resolving
   useEffect(() => {
     if (authLoading) return;
+
+    // Preserve active authenticated recovery sessions until password update succeeds,
+    // without trapping unauthenticated users from browsing public pages.
+    if (isPasswordRecovery && isAuthenticated) {
+      if (currentPath !== '/reset-password' && currentPath !== '/login') {
+        navigate('/reset-password', { replace: true });
+      }
+      return;
+    }
 
     if (isAdminRoute) {
       if (!isAuthenticated) {
@@ -143,7 +162,7 @@ const AppContent: React.FC = () => {
       return;
     }
 
-    if (currentPath === '/login' && isAuthenticated) {
+    if ((currentPath === '/login' || (isResetPasswordRoute && !recoveryLinkError)) && isAuthenticated) {
       if (isAdmin) {
         navigate('/admin/dashboard', { replace: true });
       } else {
@@ -151,37 +170,38 @@ const AppContent: React.FC = () => {
         navigate(nextQuiz || '/student/dashboard', { replace: true });
       }
     }
-  }, [authLoading, isAdminRoute, isStudentProtectedRoute, isAuthenticated, isAdmin, currentPath, currentSearch, navigate, studentQuizMatch]);
+  }, [authLoading, isPasswordRecovery, recoveryLinkError, isAdminRoute, isStudentProtectedRoute, isResetPasswordRoute, isAuthenticated, isAdmin, currentPath, currentSearch, navigate, studentQuizMatch]);
 
-  // Live metrics
-  const sessionAnswered = sessions.reduce((acc, s) => acc + s.totalQuestions, 0);
-  const sessionMarks = sessions.reduce((acc, s) => acc + s.score, 0);
-  const sessionPointsEarned = sessions.reduce((acc, s) => acc + (s.points || s.score * 10), 0);
-
+  // Persisted-only Header metrics (unique question coverage capped at 45; Marks preserves persisted marks meaning)
+  const catalogModuleMap = new Map(modules.map(m => [m.id, m.questions.length]));
   const totalCatalogQuestions = modules.reduce((acc, m) => acc + m.questions.length, 0);
-  const totalAnswered = Math.max(liveTotalAnswered, sessionAnswered);
-  const totalMarks = Math.max(liveCorrectMarks, sessionMarks);
-  const totalPoints = Math.max(livePoints, sessionPointsEarned);
-  const progressPercent = totalCatalogQuestions > 0 ? Math.min(100, Math.round((totalAnswered / totalCatalogQuestions) * 100)) : 0;
-
-  const handleAnswerQuestion = (isCorrect: boolean, pointsEarned: number) => {
-    setLiveTotalAnswered(prev => prev + 1);
-    if (isCorrect) {
-      setLiveCorrectMarks(prev => prev + 1);
-    }
-    setLivePoints(prev => prev + pointsEarned);
-  };
+  const completedModuleIds = new Set(
+    sessions.map(s => s.moduleId).filter(id => catalogModuleMap.has(id))
+  );
+  const uniqueCoveredQuestions = Math.min(
+    totalCatalogQuestions,
+    Array.from(completedModuleIds).reduce((acc, id) => acc + (catalogModuleMap.get(id) || 0), 0)
+  );
+  const totalMarks = sessions.reduce((acc, s) => acc + s.score, 0);
+  const progressPercent =
+    totalCatalogQuestions > 0
+      ? Math.min(100, Math.round((uniqueCoveredQuestions / totalCatalogQuestions) * 100))
+      : 0;
 
   const handleSessionCompleted = (newSession: SessionResult) => {
-    setSessions(prev => [newSession, ...prev]);
+    setSessions(prev => [newSession, ...prev.filter(s => s.id !== newSession.id)]);
   };
 
   const handleSignOut = async () => {
+    try {
+      localStorage.removeItem('nursesafe_user_name');
+      localStorage.removeItem('nursesafe_user_age');
+    } catch {
+      // Ignore storage errors
+    }
+    setCertificateSession(null);
     await signOut();
     setSessions([]);
-    setLiveTotalAnswered(0);
-    setLiveCorrectMarks(0);
-    setLivePoints(0);
     navigate('/');
   };
 
@@ -319,6 +339,7 @@ const AppContent: React.FC = () => {
       return (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
           <QuizSimulator
+            key={`practice-${mod.id}`}
             module={mod}
             lang={lang}
             practiceMode={true}
@@ -370,9 +391,37 @@ const AppContent: React.FC = () => {
       );
     }
 
-    // 7. Unified login page
+    const handleCancelAuthFlow = async () => {
+      clearRecoveryLinkError();
+      if (isAuthenticated && isPasswordRecovery) {
+        setCertificateSession(null);
+        await signOut();
+      } else {
+        clearPasswordRecovery();
+      }
+      navigate('/');
+    };
+
+    // 7. Password reset / recovery route
+    if (isResetPasswordRoute) {
+      if (authLoading || (isAuthenticated && !isPasswordRecovery && !recoveryLinkError)) {
+        return renderVerifyingState();
+      }
+      return (
+        <div className="max-w-xl mx-auto px-4 py-12 sm:py-16">
+          <SupabaseAuthForm
+            lang={lang}
+            initialMode="reset"
+            onAuthenticated={handleAuthenticated}
+            onCancel={handleCancelAuthFlow}
+          />
+        </div>
+      );
+    }
+
+    // 8. Unified login page
     if (currentPath === '/login') {
-      if (authLoading || isAuthenticated) {
+      if (authLoading || (isAuthenticated && !isPasswordRecovery)) {
         return renderVerifyingState();
       }
       const nextQuiz = getSafeQuizNextPath(currentSearch);
@@ -386,9 +435,10 @@ const AppContent: React.FC = () => {
         <div className="max-w-xl mx-auto px-4 py-12 sm:py-16">
           <SupabaseAuthForm
             lang={lang}
+            initialMode={isPasswordRecovery ? 'reset' : 'signin'}
             redirectNotice={redirectNotice}
             onAuthenticated={handleAuthenticated}
-            onCancel={() => navigate('/')}
+            onCancel={handleCancelAuthFlow}
           />
         </div>
       );
@@ -436,13 +486,15 @@ const AppContent: React.FC = () => {
             lang={lang}
           >
             <QuizSimulator
+              key={`graded-${mod.id}`}
               module={mod}
               lang={lang}
               practiceMode={false}
+              authenticatedEmail={user.email}
+              onRefreshSessions={fetchSessions}
               onExit={() => navigate('/student/dashboard')}
               onSessionCompleted={handleSessionCompleted}
               onViewCertificate={sess => setCertificateSession(sess)}
-              onAnswerQuestion={handleAnswerQuestion}
             />
           </StudentPortalLayout>
         );
@@ -484,9 +536,6 @@ const AppContent: React.FC = () => {
             viewMode={viewMode}
             onViewCertificate={sess => setCertificateSession(sess)}
             onRefreshSessions={fetchSessions}
-            liveTotalAnswered={totalAnswered}
-            liveCorrectMarks={totalMarks}
-            livePoints={totalPoints}
             onStartModule={handleStartGradedModule}
           />
         </StudentPortalLayout>

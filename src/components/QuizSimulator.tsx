@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { SafetyModule, Language, SessionResult, ClinicalQuestion } from '../types/clinical';
-import { CheckCircle2, XCircle, ArrowRight, RotateCcw, Award, FileText, ChevronLeft, Flame, Sparkles, AlertCircle, User, Check, BookOpen } from 'lucide-react';
+import { CheckCircle2, XCircle, ArrowRight, RotateCcw, Award, FileText, ChevronLeft, Flame, Sparkles, AlertCircle, User, Check, BookOpen, RefreshCw, ShieldCheck } from 'lucide-react';
 import { sound } from '../utils/audio';
 import { shuffleArray } from '../data/questionBank';
 import { getAccessToken, getAuthHeaders } from '../utils/supabaseClient';
@@ -17,10 +17,11 @@ interface QuizSimulatorProps {
   onExit: () => void;
   onSessionCompleted: (session: SessionResult) => void;
   onViewCertificate: (session: SessionResult) => void;
-  onAnswerQuestion?: (isCorrect: boolean, pointsEarned: number) => void;
   practiceMode?: boolean;
   practiceCtaLabel?: string;
   onSignInToSave?: () => void;
+  authenticatedEmail?: string | null;
+  onRefreshSessions?: () => Promise<void> | void;
 }
 
 export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
@@ -29,18 +30,29 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
   onExit,
   onSessionCompleted,
   onViewCertificate,
-  onAnswerQuestion,
   practiceMode = false,
   practiceCtaLabel,
   onSignInToSave,
+  authenticatedEmail = null,
+  onRefreshSessions,
 }) => {
-  // Pre-quiz user info state (persisted to localStorage)
+  // Pre-quiz user info state (only persisted in graded mode)
   const [hasStarted, setHasStarted] = useState(false);
   const [userName, setUserName] = useState(() => {
-    return localStorage.getItem('nursesafe_user_name') || '';
+    if (practiceMode) return '';
+    try {
+      return localStorage.getItem('nursesafe_user_name') || '';
+    } catch {
+      return '';
+    }
   });
   const [userAge, setUserAge] = useState(() => {
-    return localStorage.getItem('nursesafe_user_age') || '';
+    if (practiceMode) return '';
+    try {
+      return localStorage.getItem('nursesafe_user_age') || '';
+    } catch {
+      return '';
+    }
   });
 
   // Active quiz state with randomly shuffled options for every question
@@ -62,8 +74,10 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
   const [recordedSession, setRecordedSession] = useState<SessionResult | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [isDuplicateRestored, setIsDuplicateRestored] = useState(false);
   const [submissionNonce, setSubmissionNonce] = useState<string>(createSubmissionNonce);
   const [submittedAnswers, setSubmittedAnswers] = useState<Array<{ questionId: string; selectedOptionId: string }>>([]);
+  const [completedDurationSeconds, setCompletedDurationSeconds] = useState<number | null>(null);
   const [startTime, setStartTime] = useState(Date.now());
   const [wrongQuestions, setWrongQuestions] = useState<Array<{
     id: string;
@@ -76,6 +90,7 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
 
   // Freshly shuffle options whenever the module changes
   useEffect(() => {
+    setHasStarted(false);
     setActiveQuestions(module.questions.map(q => ({
       ...q,
       options: shuffleArray(q.options.map(opt => ({ ...opt })))
@@ -90,20 +105,36 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
     setWrongQuestions([]);
     setSubmittedAnswers([]);
     setSubmissionNonce(createSubmissionNonce());
+    setCompletedDurationSeconds(null);
     setIsCompleted(false);
     setRecordedSession(null);
     setSaveError(null);
+    setIsDuplicateRestored(false);
   }, [module.id]);
 
   const currentQ = activeQuestions[currentIndex] || module.questions[0];
   const total = activeQuestions.length || module.questions.length;
 
   const handleStartQuiz = () => {
-    const trimmedName = userName.trim() || 'Learner';
+    const trimmedName = userName.trim();
+    const trimmedAge = userAge.trim();
     setUserName(trimmedName);
-    localStorage.setItem('nursesafe_user_name', trimmedName);
-    if (userAge) {
-      localStorage.setItem('nursesafe_user_age', userAge);
+
+    if (!practiceMode) {
+      try {
+        if (trimmedName) {
+          localStorage.setItem('nursesafe_user_name', trimmedName);
+        } else {
+          localStorage.removeItem('nursesafe_user_name');
+        }
+        if (trimmedAge) {
+          localStorage.setItem('nursesafe_user_age', trimmedAge);
+        } else {
+          localStorage.removeItem('nursesafe_user_age');
+        }
+      } catch {
+        // Ignore storage errors
+      }
     }
 
     sound.playClick();
@@ -139,9 +170,6 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
       const earned = 10 + bonus;
       setPoints(prev => prev + earned);
       setCorrectCount(prev => prev + 1);
-      if (!practiceMode) {
-        onAnswerQuestion?.(true, earned);
-      }
 
       try {
         confetti({
@@ -155,9 +183,6 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
     } else {
       sound.playCaution();
       setStreak(0);
-      if (!practiceMode) {
-        onAnswerQuestion?.(false, 0);
-      }
       const correctOpt = currentQ.options.find(o => o.isCorrect);
       setWrongQuestions(prev => [
         ...prev,
@@ -186,33 +211,13 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
     }
   };
 
-  const finishQuiz = async () => {
-    setIsCompleted(true);
-    setSaveError(null);
-    const percentage = Math.round((correctCount / total) * 100);
-
-    if (percentage >= 80) {
-      try {
-        confetti({
-          particleCount: 100,
-          spread: 75,
-          origin: { y: 0.5 }
-        });
-      } catch {
-        // Fallback
-      }
-    }
-
-    if (practiceMode) {
-      // Unauthenticated practice mode: never save scores, history, or certificates
-      setIsSaving(false);
-      setRecordedSession(null);
-      setSaveError(null);
-      return;
-    }
-
-    const durationSeconds = Math.max(5, Math.round((Date.now() - startTime) / 1000));
+  const persistSession = async (
+    durationSeconds: number,
+    answersSnapshot: Array<{ questionId: string; selectedOptionId: string }>
+  ) => {
     setIsSaving(true);
+    setSaveError(null);
+    setIsDuplicateRestored(false);
 
     try {
       const token = await getAccessToken();
@@ -234,18 +239,60 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
         body: JSON.stringify({
           moduleId: module.id,
           submissionNonce,
-          answers: submittedAnswers,
-          studentName: userName.trim() || 'Learner',
+          answers: answersSnapshot,
+          studentName: userName.trim(),
           age: userAge ? parseInt(userAge, 10) : undefined,
           timeSpentSeconds: durationSeconds
         })
       });
 
       const resData = await response.json().catch(() => ({}));
+
+      if (response.status === 409) {
+        await onRefreshSessions?.();
+        if (resData?.data && resData.data.id) {
+          const existingSaved: SessionResult = resData.data;
+          setRecordedSession(existingSaved);
+          onSessionCompleted(existingSaved);
+          setIsDuplicateRestored(true);
+          if (existingSaved.passed) {
+            try {
+              confetti({
+                particleCount: 100,
+                spread: 75,
+                origin: { y: 0.5 }
+              });
+            } catch {
+              // Fallback
+            }
+          }
+          return;
+        }
+        setRecordedSession(null);
+        setSaveError(
+          resData.error ||
+            (lang === 'en'
+              ? 'Duplicate submission detected for this attempt. Persisted session records have been refreshed.'
+              : 'நகல் சமர்ப்பிப்பு கண்டறியப்பட்டது. சேமிக்கப்பட்ட பதிவுகள் புதுப்பிக்கப்பட்டன.')
+        );
+        return;
+      }
+
       if (response.ok && resData.success && resData.data) {
         const saved: SessionResult = resData.data;
         setRecordedSession(saved);
         onSessionCompleted(saved);
+        if (saved.passed) {
+          try {
+            confetti({
+              particleCount: 100,
+              spread: 75,
+              origin: { y: 0.5 }
+            });
+          } catch {
+            // Fallback
+          }
+        }
       } else {
         throw new Error(resData.error || 'Failed to verify and save session record to database.');
       }
@@ -256,6 +303,42 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const finishQuiz = async () => {
+    setIsCompleted(true);
+    setSaveError(null);
+    setIsDuplicateRestored(false);
+    const percentage = Math.round((correctCount / total) * 100);
+
+    if (practiceMode) {
+      // Unauthenticated practice mode: immediate preview feedback, never save scores, history, or certificates
+      if (percentage >= 80) {
+        try {
+          confetti({
+            particleCount: 100,
+            spread: 75,
+            origin: { y: 0.5 }
+          });
+        } catch {
+          // Fallback
+        }
+      }
+      setIsSaving(false);
+      setRecordedSession(null);
+      setSaveError(null);
+      return;
+    }
+
+    const durationSeconds = Math.max(5, Math.round((Date.now() - startTime) / 1000));
+    setCompletedDurationSeconds(durationSeconds);
+    await persistSession(durationSeconds, submittedAnswers);
+  };
+
+  const handleRetrySave = () => {
+    if (practiceMode || isSaving) return;
+    sound.playClick();
+    void persistSession(completedDurationSeconds ?? 60, submittedAnswers);
   };
 
   const handleRestart = () => {
@@ -275,9 +358,11 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
     setWrongQuestions([]);
     setSubmittedAnswers([]);
     setSubmissionNonce(createSubmissionNonce());
+    setCompletedDurationSeconds(null);
     setIsCompleted(false);
     setRecordedSession(null);
     setSaveError(null);
+    setIsDuplicateRestored(false);
     setStartTime(Date.now());
   };
 
@@ -320,7 +405,7 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-2 space-y-1">
               <label className="text-xs font-semibold text-slate-700 block">
-                {lang === 'en' ? 'Name:' : 'பெயர்:'}
+                {lang === 'en' ? 'Certificate Display Name (optional):' : 'சான்றிதழ் பெயர் (விருப்பத்தேர்வு):'}
               </label>
               <input
                 type="text"
@@ -346,6 +431,16 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
               />
             </div>
           </div>
+
+          {!practiceMode && authenticatedEmail && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-sky-50 border border-sky-200 text-sky-900 text-[11px]">
+              <ShieldCheck className="w-4 h-4 text-sky-700 shrink-0" />
+              <span>
+                {lang === 'en' ? 'Verified account: ' : 'சரிபார்க்கப்பட்ட கணக்கு: '}
+                <strong className="font-semibold">{authenticatedEmail}</strong>
+              </span>
+            </div>
+          )}
         </div>
 
         {practiceMode && (
@@ -403,6 +498,12 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
     const displayPoints = recordedSession ? recordedSession.points : points;
     const passed = recordedSession ? recordedSession.passed : percentage >= 80;
 
+    const displayLearnerLabel =
+      recordedSession?.studentName ||
+      userName.trim() ||
+      authenticatedEmail ||
+      (lang === 'en' ? 'Learner' : 'பயிற்சியாளர்');
+
     return (
       <div className="max-w-2xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-lg p-6 sm:p-8 space-y-6 text-center animate-in fade-in duration-300">
         <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border-2 border-amber-300 shadow-sm">
@@ -417,9 +518,21 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
             {module.title[lang]}
           </h2>
           <p className="text-sm text-slate-600 mt-1">
-            {passed
-              ? (lang === 'en' ? `Awesome job, ${userName || 'Learner'}! You demonstrated excellent safety principles.` : `அற்புதம் ${userName}! சிறப்பான தேர்ச்சி பெற்றீர்கள்.`)
-              : (lang === 'en' ? `Good attempt, ${userName || 'Learner'}! Review the examples below and retry for full marks.` : `நன்றாக முயற்சி செய்தீர்கள் ${userName}! தவறுகளைப் படித்துவிட்டு மீண்டும் முயற்சி செய்யுங்கள்.`)}
+            {!practiceMode && isSaving
+              ? lang === 'en'
+                ? 'Verifying answers and saving your assessment to the database...'
+                : 'பதில்கள் சரிபார்க்கப்பட்டு உங்கள் மதிப்பீடு தரவுத்தளத்தில் சேமிக்கப்படுகிறது...'
+              : !practiceMode && saveError && !recordedSession
+              ? lang === 'en'
+                ? 'Your official marks have not been saved yet. Please retry saving below.'
+                : 'உங்கள் அதிகாரப்பூர்வ மதிப்பெண்கள் இன்னும் சேமிக்கப்படவில்லை. கீழே மீண்டும் சேமிக்கவும்.'
+              : passed
+              ? lang === 'en'
+                ? `Awesome job, ${displayLearnerLabel}! You demonstrated excellent safety principles.`
+                : `அற்புதம் ${displayLearnerLabel}! சிறப்பான தேர்ச்சி பெற்றீர்கள்.`
+              : lang === 'en'
+              ? `Good attempt, ${displayLearnerLabel}! Review the examples below and retry for full marks.`
+              : `நன்றாக முயற்சி செய்தீர்கள் ${displayLearnerLabel}! தவறுகளைப் படித்துவிட்டு மீண்டும் முயற்சி செய்யுங்கள்.`}
           </p>
         </div>
 
@@ -482,9 +595,28 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
             <span>{lang === 'en' ? 'Verifying answers and saving record to database...' : 'பதில்கள் சரிபார்க்கப்பட்டு பதிவு செய்யப்படுகிறது...'}</span>
           </div>
         ) : saveError ? (
-          <div className="flex items-start justify-center gap-2 text-xs text-rose-800 bg-rose-50 py-2.5 px-3.5 rounded-lg border border-rose-200 max-w-lg mx-auto text-left">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-            <span>{saveError}</span>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-rose-800 bg-rose-50 py-3 px-4 rounded-xl border border-rose-200 max-w-lg mx-auto text-left">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <span>{saveError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleRetrySave}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs shrink-0 cursor-pointer transition-colors"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>{lang === 'en' ? 'Retry Save' : 'மீண்டும் சேமி'}</span>
+            </button>
+          </div>
+        ) : isDuplicateRestored && recordedSession ? (
+          <div className="flex items-center justify-center gap-1.5 text-xs text-sky-800 bg-sky-50 py-2 px-3 rounded-lg border border-sky-200 max-w-lg mx-auto">
+            <Check className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+            <span>
+              {lang === 'en'
+                ? 'This attempt was already recorded on the server. Your verified record has been restored and refreshed.'
+                : 'இந்த முயற்சி ஏற்கனவே சேவையகத்தில் பதிவு செய்யப்பட்டுள்ளது. உங்கள் சரிபார்க்கப்பட்ட பதிவு மீட்டெடுக்கப்பட்டு புதுப்பிக்கப்பட்டது.'}
+            </span>
           </div>
         ) : recordedSession ? (
           <div className="flex items-center justify-center gap-1.5 text-xs text-emerald-700 bg-emerald-50 py-1.5 px-3 rounded-lg border border-emerald-200 max-w-sm mx-auto">
@@ -573,9 +705,11 @@ export const QuizSimulator: React.FC<QuizSimulatorProps> = ({
 
         {/* Center Live Streak & Learner */}
         <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-600 font-medium hidden sm:inline">
-            {userName}{userAge ? ` (${userAge})` : ''}
-          </span>
+          {(userName || authenticatedEmail) && (
+            <span className="text-xs text-slate-600 font-medium hidden sm:inline">
+              {userName || authenticatedEmail}{userAge ? ` (${userAge})` : ''}
+            </span>
+          )}
           {streak > 1 && (
             <span className="flex items-center gap-1 text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 animate-pulse">
               <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
